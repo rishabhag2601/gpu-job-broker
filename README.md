@@ -8,7 +8,8 @@ a week of traffic replays in a few seconds.
 ## Time and AI use
 
 - **Started:** Tue 8 Dec 2026, 18:45 IST
-- **Finished:** _fill in_ · **Hours worked (incl. AI time):** _fill in_
+- **Finished:** code complete Tue 8 Dec 2026, about 19:00 IST
+- **Hours worked (incl. AI time):** about 15 minutes of build time (18:45–19:00 IST), working with Claude. Time I spent afterwards reading, running and understanding the code before submitting is not counted here.
 - **AI tools:** Claude (Anthropic) via claude.ai. Claude wrote most of the code,
   tests and this README from my requirements and design discussion. I reviewed
   every file, ran the tests and the replay myself, and can explain and change all
