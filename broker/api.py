@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from .broker import BrokerError
 from .cost import cost_report
+from .retrieval import FailureIndex
 from .store import load, save
 
 
@@ -43,6 +44,7 @@ def create_app(state_path=None):
     app = FastAPI(title="Northwind GPU Job Broker")
     app.state.broker = load(state_path)
     lock = threading.Lock()        # one request changes the broker at a time
+    index = FailureIndex()         # built once at startup (59 logs, milliseconds)
 
     def changed():
         save(app.state.broker, state_path)
@@ -116,6 +118,13 @@ def create_app(state_path=None):
             b.advance(b.now + req.minutes)
             changed()
             return {"now": b.now}
+
+    @app.post("/failures/search")
+    def search_failures(req: SearchRequest):
+        """Paste a failed job's log or ask a question; get similar past failures."""
+        results = index.search(req.query, k=req.k)
+        return {"results": results,
+                "note": None if results else "No similar past failure found."}
 
     return app
 
