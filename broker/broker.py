@@ -28,11 +28,11 @@ class BrokerError(ValueError):
 
 class Broker:
     def __init__(self, provider=None, idle_minutes=10, isolate_teams=True,
-                 node_choice="smallest"):
+                 node_choice="demand"):
         self.provider = provider or FakeProvider()
         self.idle_minutes = idle_minutes
         self.isolate_teams = isolate_teams      # security: one team per node
-        self.node_choice = node_choice          # "smallest" fitting type, or "largest"
+        self.node_choice = node_choice          # "demand" | "smallest" | "largest"
         self.now = 0.0
         self.jobs = {}
         self.nodes = {}
@@ -166,10 +166,24 @@ class Broker:
                 best = (rank, n)
         return best[1] if best else None
 
-    def _node_type_for(self, gpus):
+    def _node_type_for(self, job):
+        """Which node type to launch for this job.
+
+        smallest: the smallest type that fits the job.
+        largest:  always gpu-l, pack jobs onto it.
+        demand:   the smallest type that fits everything this team has waiting
+                  (capped at 8). With only 10 nodes allowed, node *count* is the
+                  bottleneck in a burst, so a team with a backlog gets a bigger
+                  node; a lone job still gets a small, cheap one.
+        """
         if self.node_choice == "largest":
             return "gpu-l"
-        fitting = [t for t, (g, _) in NODE_TYPES.items() if g >= gpus]
+        need = job.gpus
+        if self.node_choice == "demand":
+            need = sum(j.gpus for j in self.jobs.values()
+                       if j.team == job.team and j.state == "queued" and j.node_id is None)
+            need = max(job.gpus, min(need, 8))
+        fitting = [t for t, (g, _) in NODE_TYPES.items() if g >= need]
         return min(fitting, key=lambda t: NODE_TYPES[t][0])
 
     def _launch_for(self, job):
@@ -177,7 +191,7 @@ class Broker:
             return None
         if len(self.alive_nodes()) >= MAX_NODES and not self._free_a_slot():
             return None
-        node_type = self._node_type_for(job.gpus)
+        node_type = self._node_type_for(job)
         try:
             node_id = self.provider.launch_node(node_type, self.now)
         except CapacityUnavailable:
